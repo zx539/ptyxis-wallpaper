@@ -1,0 +1,11 @@
+#!/bin/sh
+# Apply the user overlay only to the Ptyxis binary it was generated from.
+launcher=$(/usr/bin/readlink -f -- "$0") || exit 1
+wallpaper=${launcher%/*}
+if [ -r "$wallpaper/wallpaper.so" ] && [ -r "$wallpaper/ptyxis.sha256" ] &&
+   /usr/bin/sha256sum --status -c "$wallpaper/ptyxis.sha256"; then
+    export G_RESOURCE_OVERLAYS="/org/gnome/Ptyxis=$wallpaper/resources${G_RESOURCE_OVERLAYS:+:$G_RESOURCE_OVERLAYS}"
+    export PTYXIS_WALLPAPER_SAVED_PRELOAD="${LD_PRELOAD:-}"
+    export LD_PRELOAD="$wallpaper/wallpaper.so${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+exec /usr/bin/ptyxis "$@"

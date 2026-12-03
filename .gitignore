@@ -1,0 +1,12 @@
+# Local build outputs
+/.build-*/
+/pwall
+/ptyxis.sha256
+/wallpaper.so
+/resources/
+/__pycache__/
+
+# Generated desktop registration and locally downloaded references
+/integration/
+/original/
+/upstream/

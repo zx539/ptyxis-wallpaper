@@ -1,0 +1,22 @@
+/* The outer shell paints a fallback underneath the wallpaper texture. */
+.ptyxis-image-shell {
+    background-color: #101018;
+}
+
+/* Lower the alpha to show more wallpaper without dimming terminal text. */
+.ptyxis-image-surface {
+    background-color: rgba(16, 16, 24, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    margin: 12px;
+}
+
+.ptyxis-image-surface scrolledwindow,
+.ptyxis-image-surface vte-terminal,
+.ptyxis-image-surface scrollbar {
+    background-color: transparent;
+}
+
+.ptyxis-wallpaper-gallery {
+    padding: 14px;
+}
