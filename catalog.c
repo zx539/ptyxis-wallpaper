@@ -98,29 +98,6 @@ wallpaper_catalog (void)
   return files;
 }
 
-guint
-wallpaper_random_count (GPtrArray *catalog)
-{
-  return MIN (catalog->len, WALLPAPER_LIMIT);
-}
-
-char *
-wallpaper_pick (GPtrArray *catalog, const char *previous)
-{
-  guint n = wallpaper_random_count (catalog);
-  guint excluded = n;
-  guint index;
-  if (n == 0)
-    return NULL;
-  for (guint i = 0; i < n && n > 1; i++)
-    if (g_strcmp0 (previous, g_ptr_array_index (catalog, i)) == 0)
-      excluded = i;
-  index = g_random_int_range (0, n - (excluded < n));
-  if (index >= excluded)
-    index++;
-  return g_strdup (g_ptr_array_index (catalog, index));
-}
-
 gboolean
 wallpaper_can_import (guint count, guint tabs)
 {
@@ -128,9 +105,9 @@ wallpaper_can_import (guint count, guint tabs)
 }
 
 gboolean
-wallpaper_can_select (guint index, guint tabs)
+wallpaper_can_select (gboolean in_pool, guint tabs)
 {
-  return index < WALLPAPER_LIMIT || tabs > WALLPAPER_LIMIT;
+  return in_pool || tabs > WALLPAPER_LIMIT;
 }
 
 gboolean
@@ -147,7 +124,7 @@ wallpaper_validate_source (const char *path, GError **error)
 }
 
 char *
-wallpaper_move (const char *source, guint tabs, GError **error)
+wallpaper_move (const char *source, guint tabs, gboolean in_pool, GError **error)
 {
   g_autoptr(GPtrArray) catalog = wallpaper_catalog ();
   g_autofree char *path = g_canonicalize_filename (source, NULL);
@@ -162,7 +139,7 @@ wallpaper_move (const char *source, guint tabs, GError **error)
       for (guint i = 0; i < catalog->len; i++)
         if (g_str_equal (path, g_ptr_array_index (catalog, i)))
           {
-            if (wallpaper_can_select (i, tabs))
+            if (wallpaper_can_select (in_pool, tabs))
               return g_steal_pointer (&path);
             break;
           }

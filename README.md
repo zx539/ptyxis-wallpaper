@@ -24,6 +24,8 @@ cd ptyxis-wallpaper
 ### 命令行
 
 ```bash
+pwall help                         # 查看完整帮助（也可用 -h、--help）
+pwall pool help                    # 只看随机池命令
 pwall list                         # 列出图片和编号；也可用 pwall ls
 pwall switch                       # 为当前标签随机换一张
 pwall switch 2                     # 选列表中的第 2 张
@@ -32,13 +34,21 @@ pwall add ~/Downloads/新图.png      # 把图片移入 ~/壁纸，并应用到�
 pwall join ~/Downloads/新图.png     # 与 add 相同
 ```
 
-直接运行 `pwall` 会显示帮助。`underground-photo` 是同一个命令的长别名。`list` 可以在其他终端运行；`switch` 和 `add` 需要直接在要操作的 Ptyxis 标签的本地 Shell 中运行。
+```bash
+pwall pool list                   # 查看当前 Ptyxis 实例的随机池
+pwall pool remove 2               # 挪出图库第 2 张，不删除图片
+pwall pool add '席拉.png'          # 把图库里的图片挪入随机池
+pwall pool replace 3 '席拉.png'    # 用池外图片替换池内的一张（满池时也能替换）
+```
+
+直接运行 `pwall` 也会显示完整帮助，查看帮助不需要打开 Ptyxis。`underground-photo` 是同一个命令的长别名。`pwall list` 列出图库，可以在其他终端运行。`switch`、`add` 和 `pool` 要在目标 Ptyxis 标签的本地 Shell 中运行；`pool` 使用 `pwall list` 的图库编号，也接受文件名。
 
 ### 壁纸规则
 
-- 第一个标签随机选图。多张壁纸可用时，新标签会避开上一次的随机结果；切回旧标签时，它会保留原来的壁纸。
-- 随机池最多五张。当前窗口有六个或更多标签时，可以手动选用或导入额外壁纸。关闭标签不会删除任何图片。
-- 导入会验证图片并**移动原文件**；若目录中已存在同名文件，导入文件会自动加编号，不覆盖原图。
+- 打开一个实例的首个终端窗口时，从 `~/壁纸` 随机抽最多五张作为候选。同一实例的多个窗口共享随机池；关掉最后一个终端窗口就清空，下次重新抽，不保存池名单。
+- 新标签从池内随机选图，有其他可用候选时避开上一次的随机结果；先显示终端，壁纸未命中缓存时在后台解码，空闲时再逐张预热其他候选。切回旧标签时仍用原来的壁纸，修改随机池不会刷新已经打开的标签。
+- 池满时，请用 `pwall pool replace` 一进一出。池空时，新标签显示纯色；池内文件缺失或损坏时尝试池内其他候选，不自动从池外补位。会话中新放入图库的图片需手动入池，或等下次抽选。
+- 手动选用池外壁纸仍要求当前窗口有至少六个标签。导入仍会验证图片、**移动原文件**并应用到当前标签，但不自动入池；图库已有五张时，导入额外图片也要求当前窗口有至少六个标签。导入遇同名会加编号，不覆盖原图。
 - 支持 PNG、JPEG、WebP、GIF、BMP 和 TIFF。动画只显示一帧。背景按比例铺满，不改变原图；图库按页加载缩略图，最多缓存五张缩放后的背景。
 - 要调整底色，编辑 [`background.css`](background.css) 中 `.ptyxis-image-surface` 的 `rgba(16, 16, 24, 0.45)`。最后的数值越小，壁纸越明显，文字不受影响。保存后重新打开 Ptyxis。
 
@@ -63,3 +73,5 @@ pwall join ~/Downloads/新图.png     # 与 add 相同
 ```
 
 构建脚本会从本机的 [Ptyxis](https://gitlab.gnome.org/chergert/ptyxis) 提取界面资源。生成文件和原版源码的本机参考副本不纳入仓库。
+
+如已安装 Mutter 和 `dbus-run-session`，可在构建后用 `/usr/bin/python3 test-integration.py` 在临时 HOME、独立 D-Bus 和无头 Wayland 显示器下回归测试随机池。测试不会打开当前桌面的窗口。

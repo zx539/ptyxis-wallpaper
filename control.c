@@ -7,6 +7,7 @@
 
 static PwallSwitch apply_wallpaper;
 static PwallAdd import_wallpaper;
+static PwallPool manage_pool;
 static const char control_xml[] =
   "<node><interface name='" PWALL_INTERFACE "'>"
   "<method name='Switch'>"
@@ -18,6 +19,13 @@ static const char control_xml[] =
   "<arg name='terminal' type='h' direction='in'/>"
   "<arg name='path' type='ay' direction='in'/>"
   "<arg name='applied' type='s' direction='out'/>"
+  "</method>"
+  "<method name='Pool'>"
+  "<arg name='terminal' type='h' direction='in'/>"
+  "<arg name='action' type='u' direction='in'/>"
+  "<arg name='first' type='ay' direction='in'/>"
+  "<arg name='second' type='ay' direction='in'/>"
+  "<arg name='entries' type='aay' direction='out'/>"
   "</method></interface></node>";
 
 gboolean
@@ -35,30 +43,48 @@ pwall_pty_matches (int master_fd, const struct stat *tty)
   return matches;
 }
 
+static const char *
+checked_bytestring (GVariant *value, gsize limit)
+{
+  gsize size;
+  const char *bytes = g_variant_get_fixed_array (value, &size, 1);
+  return size && size <= limit && bytes[size - 1] == '\0' &&
+         !memchr (bytes, '\0', size - 1) ? bytes : NULL;
+}
+
 static void
 method_call (GDBusConnection *connection, const char *sender, const char *object_path,
              const char *interface, const char *method, GVariant *parameters,
              GDBusMethodInvocation *invocation, gpointer unused)
 {
   GUnixFDList *fds = g_dbus_message_get_unix_fd_list (g_dbus_method_invocation_get_message (invocation));
-  g_autoptr(GVariant) filename = NULL;
+  g_autoptr(GVariant) first_arg = NULL, second_arg = NULL;
   g_autoptr(GError) error = NULL;
   g_autofree char *applied = NULL;
-  const char *bytes;
-  gsize size;
+  GVariant *reply = NULL;
+  const char *first, *second = NULL;
+  guint32 action = 0;
   gint32 handle;
   int fd;
   gboolean add = g_str_equal (method, "Add");
+  gboolean pool = g_str_equal (method, "Pool");
   (void)connection; (void)sender; (void)object_path; (void)interface; (void)unused;
 
-  g_variant_get (parameters, "(h@ay)", &handle, &filename);
-  bytes = g_variant_get_fixed_array (filename, &size, 1);
-  if (size > (add ? 4096u : 256u) ||
-      (size && (bytes[size - 1] != '\0' || memchr (bytes, '\0', size - 1))) ||
-      (add && (size <= 1 || !g_path_is_absolute (bytes))))
+  if (pool)
+    g_variant_get (parameters, "(hu@ay@ay)", &handle, &action, &first_arg, &second_arg);
+  else
+    g_variant_get (parameters, "(h@ay)", &handle, &first_arg);
+  first = checked_bytestring (first_arg, add ? 4096 : 256);
+  if (pool)
+    second = checked_bytestring (second_arg, 256);
+  if (!first || (add && !g_path_is_absolute (first)) ||
+      (pool && (!second || action > PWALL_POOL_REPLACE ||
+                (*first != '\0') != (action != PWALL_POOL_LIST) ||
+                (*second != '\0') != (action == PWALL_POOL_REPLACE) ||
+                strchr (first, '/') || strchr (second, '/'))))
     {
       g_dbus_method_invocation_return_dbus_error (invocation, PWALL_REJECTED,
-                                                  add ? "壁纸路径无效。" : "壁纸名称无效。");
+                                                  add ? "壁纸路径无效。" : "壁纸名称或命令参数无效。");
       return;
     }
   fd = fds && handle >= 0 && handle < g_unix_fd_list_get_length (fds) ? g_unix_fd_list_get (fds, handle, NULL) : -1;
@@ -69,14 +95,17 @@ method_call (GDBusConnection *connection, const char *sender, const char *object
     }
   if (add)
     {
-      import_wallpaper (fd, bytes, invocation);
+      import_wallpaper (fd, first, invocation);
       close (fd);
       return;
     }
-  applied = apply_wallpaper (fd, size ? bytes : "", &error);
+  if (pool)
+    reply = manage_pool (fd, action, first, second, &error);
+  else if ((applied = apply_wallpaper (fd, first, &error)))
+    reply = g_variant_new ("(s)", applied);
   close (fd);
-  if (applied)
-    g_dbus_method_invocation_return_value (invocation, g_variant_new ("(s)", applied));
+  if (reply)
+    g_dbus_method_invocation_return_value (invocation, reply);
   else
     g_dbus_method_invocation_return_dbus_error (invocation,
                                                error ? PWALL_REJECTED : PWALL_NO_TAB,
@@ -102,12 +131,13 @@ bus_ready (GObject *source, GAsyncResult *result, gpointer unused)
 }
 
 void
-pwall_start_control (PwallSwitch switch_tab, PwallAdd add_tab)
+pwall_start_control (PwallSwitch switch_tab, PwallAdd add_tab, PwallPool pool_tab)
 {
   if (!apply_wallpaper)
     {
       apply_wallpaper = switch_tab;
       import_wallpaper = add_tab;
+      manage_pool = pool_tab;
       g_bus_get (G_BUS_TYPE_SESSION, NULL, bus_ready, NULL);
     }
 }

@@ -2,6 +2,7 @@
 #pragma once
 #include <gio/gio.h>
 
+typedef struct _GtkApplication GtkApplication;
 typedef struct _GtkWidget GtkWidget;
 typedef struct _GtkRoot GtkRoot;
 typedef struct _GtkBox GtkBox;
@@ -12,6 +13,7 @@ typedef struct _GtkOverlay GtkOverlay;
 typedef struct _GtkScrolledWindow GtkScrolledWindow;
 typedef struct _GtkFileDialog GtkFileDialog;
 typedef struct _GtkFileFilter GtkFileFilter;
+typedef struct _GdkFrameClock GdkFrameClock;
 typedef struct _GdkPaintable GdkPaintable;
 typedef struct _GdkTexture GdkTexture;
 typedef struct _AdwTabView AdwTabView;
@@ -32,6 +34,8 @@ GtkWidget *gtk_widget_get_ancestor (GtkWidget *widget, GType type);
 GtkWidget *gtk_widget_get_first_child (GtkWidget *widget);
 GtkWidget *gtk_widget_get_next_sibling (GtkWidget *widget);
 GtkRoot *gtk_widget_get_root (GtkWidget *widget);
+GdkFrameClock *gtk_widget_get_frame_clock (GtkWidget *widget);
+void gtk_widget_queue_draw (GtkWidget *widget);
 gboolean gtk_widget_get_mapped (GtkWidget *widget);
 gboolean gtk_widget_has_css_class (GtkWidget *widget, const char *css_class);
 void gtk_widget_add_css_class (GtkWidget *widget, const char *css_class);
@@ -44,6 +48,8 @@ void gtk_widget_set_tooltip_text (GtkWidget *widget, const char *text);
 GtkWidget *gtk_box_new (WallOrientation orientation, int spacing);
 void gtk_box_append (GtkBox *box, GtkWidget *child);
 void gtk_box_remove (GtkBox *box, GtkWidget *child);
+const GList *gtk_application_get_windows (GtkApplication *application);
+GtkApplication *gtk_window_get_application (GtkWindow *window);
 GtkWidget *gtk_window_new (void);
 void gtk_window_set_title (GtkWindow *window, const char *title);
 void gtk_window_set_default_size (GtkWindow *window, int width, int height);

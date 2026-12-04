@@ -72,7 +72,7 @@ def main():
         subprocess.run([
             'gcc', '-std=gnu11', '-fPIC', '-shared', '-O2', '-Wall', '-Wextra', '-Werror',
             '-Wl,-z,defs,-z,relro,-z,now', f'-DWALLPAPER_DECODER="{ROOT / "decode.py"}"',
-            '-o', output, ROOT / 'wallpaper.c', ROOT / 'catalog.c', ROOT / 'control.c',
+            '-o', output, ROOT / 'wallpaper.c', ROOT / 'catalog.c', ROOT / 'pool.c', ROOT / 'control.c',
             *libs, '-l:libgtk-4.so.1', '-l:libadwaita-1.so.0', '-l:libvte-2.91-gtk4.so.0',
         ], check=True)
         cli = tmp / 'pwall'
